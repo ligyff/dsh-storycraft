@@ -1,0 +1,6 @@
+# dsh-storycraft bundle patch: mount the StoryCraft host plugin.
+# On activation it registers the bundled skill and merges the `storycraft`
+# stdio server into the existing dsh-mcp-cards row without touching other servers.
+- insert:
+    - id: storycraft
+      name: dsh-storycraft

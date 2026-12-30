@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "StoryCraft picture book studio",
+    "description": "Create children's picture books from an interactive card in chat: the host model writes the story, host image tools generate illustrations, and the plugin orchestrates sessions, storage and PDF export.",
+    "detail": "docs/DETAIL.md"
+  }
+}

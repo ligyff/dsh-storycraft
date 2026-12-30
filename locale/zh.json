@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "StoryCraft 绘本工坊",
+    "description": "在对话中用交互卡片创作儿童绘本：宿主模型写故事、宿主生图工具出插画，插件负责流程编排、保存与 PDF 导出。",
+    "detail": "docs/DETAIL.md"
+  }
+}

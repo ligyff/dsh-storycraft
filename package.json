@@ -1,0 +1,63 @@
+{
+  "name": "dsh-storycraft",
+  "version": "0.3.1",
+  "description": "StoryCraft 儿童绘本 MCP Apps 卡片：宿主模型写故事、宿主生图工具出插画，插件负责流程编排、会话存储与 PDF 导出",
+  "author": "ligyff",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ligyff/dsh-storycraft.git"
+  },
+  "homepage": "https://github.com/ligyff/dsh-storycraft",
+  "bugs": "https://github.com/ligyff/dsh-storycraft/issues",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "mcp-apps",
+    "storycraft",
+    "picture-book",
+    "children"
+  ],
+  "type": "module",
+  "icon": "./icon.svg",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./server": "./lib/server.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "skills",
+    "locale",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "prepack": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.0",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "pdf-lib": "^1.17.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}
