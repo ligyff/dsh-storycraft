@@ -15,6 +15,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js'
 import { CARD_HTML } from './card.ts'
 import { generateBookPdf } from './pdf.ts'
+import { generateBookVideo } from './video.ts'
 import { imageResourceUri, loadPreview, parseImageResourceUri } from './preview.ts'
 import {
   addPage,
@@ -268,6 +269,23 @@ const TOOLS = [
       properties: {
         bookId: { type: 'string' },
         cardKind: { type: 'string', enum: ['setup', 'story', 'book'] },
+      },
+      required: ['bookId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'export_video',
+    description: '把已配齐插画的绘本合成为带中文配音的 MP4 视频（1920×1080，Pillow 排版画面 + 本地 TTS + FFmpeg 合成），返回本地文件路径 videoPath 和 Markdown 链接（[打开视频](本地绝对路径)）。engine 支持 edge（默认免费微软晓晓，需联网）、say（macOS 离线兜底）、cosyvoice（本机 CosyVoice3 克隆配音）。选 cosyvoice 时若用户尚未提供参考语音，必须先用提问工具询问是否需要克隆并让用户提供语音文件路径（.m4a/.wav/.mp3，5–20 秒干净人声），给用户一句可照读的示范句并确认其逐字原话，再把 refAudio 和 refText 传入本工具；本工具内部会自动启停 CosyVoice3 服务并严格验证关闭。有页面缺插画时会报错并列出缺图页码。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        bookId: { type: 'string' },
+        engine: { type: 'string', enum: ['edge', 'cosyvoice', 'say'], description: '配音引擎，默认 edge' },
+        voice: { type: 'string', description: '可选音色：edge 音色名（如 zh-CN-XiaoxiaoNeural、zh-CN-YunxiNeural）或 say 音色名' },
+        bilingual: { type: 'boolean', description: '是否中文后接着朗读英文（默认 false 只读中文）' },
+        refAudio: { type: 'string', description: 'engine=cosyvoice 必填：用户提供的参考语音文件本地路径' },
+        refText: { type: 'string', description: 'engine=cosyvoice 必填：参考录音里说的原话（不带前缀）' },
       },
       required: ['bookId'],
       additionalProperties: false,
@@ -786,6 +804,33 @@ function createMcpServer(): Server {
               text: `PDF 已导出。本地文件：${pdfPath}\n请把下面这行链接原样发给用户（不要放进代码块，不要改成 http://127.0.0.1 链接）：\n${mdLink}`,
             }],
             structuredContent: structured as unknown as Record<string, unknown>,
+          }
+        }
+        case 'export_video': {
+          const book = loadBook(assertBookId(String(args.bookId ?? '')))
+          const result = await generateBookVideo(book, {
+            engine: typeof args.engine === 'string' ? args.engine : undefined,
+            voice: typeof args.voice === 'string' ? args.voice : undefined,
+            bilingual: args.bilingual === true,
+            refAudio: typeof args.refAudio === 'string' ? args.refAudio : undefined,
+            refText: typeof args.refText === 'string' ? args.refText : undefined,
+          })
+          const state = cardState(book, imageUrlPrefix(), 'book', '视频已导出。')
+          const mdTarget = /\s/.test(result.videoPath) ? `<${result.videoPath}>` : result.videoPath
+          const mdLink = `[打开视频](${mdTarget})`
+          const engineLabel = result.engine === 'edge' ? 'edge 晓晓' : result.engine === 'say' ? '系统 say' : 'CosyVoice3 克隆声'
+          const text = [
+            `视频已导出（${result.pages} 页，约 ${Math.round(result.duration)} 秒，${engineLabel} 配音）。本地文件：${result.videoPath}`,
+            '请把下面这行链接原样发给用户（不要放进代码块，不要改成 http://127.0.0.1 链接）：',
+            mdLink,
+            `字幕文件：${result.srtPath}（已内嵌软字幕轨）。请告知用户配音引擎并请其试听读音；不要调用 show_book 弹新卡片。`,
+          ].join('\n')
+          return {
+            content: [{ type: 'text' as const, text }],
+            structuredContent: {
+              ...state, videoPath: result.videoPath, videoMarkdownLink: mdLink,
+              videoSrtPath: result.srtPath, videoDuration: result.duration,
+            } as unknown as Record<string, unknown>,
           }
         }
         default:

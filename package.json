@@ -33,6 +33,7 @@
   },
   "files": [
     "lib",
+    "video",
     "cordis.patch.yml",
     "skills",
     ".codex-plugin",

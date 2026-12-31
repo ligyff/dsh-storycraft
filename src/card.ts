@@ -76,6 +76,7 @@ export const CARD_HTML = String.raw`<!doctype html>
 
   /* book */
   .book-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .book-top select { border: 1px solid var(--line); background: var(--card); color: CanvasText; border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 12.5px; }
   .spread { display: grid; grid-template-columns: 1.05fr .95fr; gap: 16px; align-items: stretch; }
   .book-page { border-radius: 16px; overflow: hidden; background: #f3f4f6; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; min-height: 340px; max-height: 430px; }
   .book-page img { display: block; width: 100%; height: 100%; max-height: 430px; object-fit: contain; }
@@ -418,8 +419,12 @@ export const CARD_HTML = String.raw`<!doctype html>
   function renderBook() {
     if (!S.pages.length) return '<p class="muted">还没有绘本内容。</p>';
     var page = S.pages[Math.min(readerIndex, S.pages.length - 1)];
+    var prevEng = ($("video-engine") && $("video-engine").value) || "edge";
+    var engOpts = [["edge", "配音：晓晓"], ["say", "配音：系统 say"], ["cosyvoice", "配音：CosyVoice3 克隆"]].map(function (o) {
+      return '<option value="' + o[0] + '"' + (prevEng === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+    }).join("");
     var html = "";
-    html += '<div class="book-top"><button class="btn primary" data-action="export-pdf"' + (busy ? " disabled" : "") + '>导出 PDF</button><button class="btn small" data-action="edit-story-from-book"' + (busy ? " disabled" : "") + '>编辑故事文字</button><span class="spacer"></span><span class="muted">' + S.pages.length + " 页 · " + esc(S.style) + '</span><button class="btn small" data-action="sync"' + (busy ? " disabled" : "") + '>同步最新</button></div>';
+    html += '<div class="book-top"><button class="btn primary" data-action="export-pdf"' + (busy ? " disabled" : "") + '>导出 PDF</button><button class="btn" data-action="export-video"' + (busy ? " disabled" : "") + '>导出视频</button><select id="video-engine" title="选择视频配音引擎"' + (busy ? " disabled" : "") + ">" + engOpts + "</select>" + '<button class="btn small" data-action="edit-story-from-book"' + (busy ? " disabled" : "") + '>编辑故事文字</button><span class="spacer"></span><span class="muted">' + S.pages.length + " 页 · " + esc(S.style) + '</span><button class="btn small" data-action="sync"' + (busy ? " disabled" : "") + '>同步最新</button></div>';
     html += '<div class="spread">';
     html += '<div><div class="book-page">' + (page.imageUrl ? imgTag(page.imageResourceUri, page.imageUrl, 'data-img-prio="1" alt="第 ' + page.id + ' 页插画"') + (page.imageResourceUri && imageCache.has(page.imageResourceUri) ? "" : '<div class="empty img-loading">插画加载中…</div>') : '<div class="empty">这一页还没有插画<br>可以点右侧“生成此页”</div>') + "</div></div>";
     html += '<div class="book-text"><div class="kicker">' + esc(S.ageRange || "3-5岁") + " · 第 " + (readerIndex + 1) + " / " + S.pages.length + ' 页</div>';
@@ -777,6 +782,24 @@ export const CARD_HTML = String.raw`<!doctype html>
       void run(async function () {
         await sendTask("帮我导出《" + exportTitle + "》的 PDF。", "[storycraft:export-pdf]", { bookId: exportId }, "这是 StoryCraft 卡片发出的内部任务：请只调用一次 export_book 工具（参数 bookId 为 " + exportId + "）导出 PDF，不要调用 show_book 弹新卡片。导出成功后，把返回文本里的 [打开 PDF](...) 本地文件链接原样发给用户（不要放进代码块，不要改成 http://127.0.0.1 链接），并简短提示用户点击链接即可在右侧栏或文件预览中打开。");
         setStatus("已提交导出任务，PDF 生成后会在这条消息下方给出 [打开 PDF] 链接。");
+      });
+      return;
+    }
+    if (action === "export-video") {
+      if (!S || !S.bookId) return;
+      var vId = S.bookId;
+      var vTitle = S.title || S.character || "这本绘本";
+      var vEngine = ($("video-engine") && $("video-engine").value) || "edge";
+      var common = "导出成功后，把返回文本里的 [打开视频](...) 本地文件链接原样发给用户（不要放进代码块，不要改成 http://127.0.0.1 链接），并简短说明时长和配音引擎、请用户试听读音。不要调用 show_book 弹新卡片，不要运行 open 命令弹外部浏览器。";
+      var instr;
+      if (vEngine === "cosyvoice") {
+        instr = "这是 StoryCraft 卡片发出的内部任务，请先加载 skill storycraft-picture-book。用户选择了 CosyVoice3 克隆配音但尚未提供参考语音：请先用原生提问工具（ask_user_question，无此工具则对话提问）询问用户是否需要克隆声音；若确认克隆，请用户提供一段语音文件的本地路径（手机语音备忘录 .m4a 或 .wav/.mp3 均可，5–20 秒安静环境干净人声），并给出可直接照读的示范句“晚上好，宝贝。今晚，我们要讲一个关于月亮和小兔子的故事，你准备好了吗？”，说明这段录音的原话将作为参考文本。若用户改用免费配音（edge）则直接用 engine=edge 调用。用户提供语音文件后，若本机存在 ~/.agents/skills/cosyvoice3/scripts/run_generate.py 可先执行 --prepare-ref 转成 24k WAV 并识别逐字文本，再请用户核对逐字原话（同音字按原话改正）；得到确认的参考音频路径和逐字文本后，只调用一次 export_video（参数 bookId 为 " + vId + "，engine 为 \"cosyvoice\"，refAudio 为参考音频路径，refText 为确认的逐字原话）。用户取消则不导出。" + common;
+      } else {
+        instr = "这是 StoryCraft 卡片发出的内部任务：请只调用一次 export_video 工具（参数 bookId 为 " + vId + "，engine 为 \"" + (vEngine === "say" ? "say" : "edge") + "\"）导出有声绘本视频。若提示缺插画，请告知用户哪些页缺插画并请先补齐。" + common;
+      }
+      void run(async function () {
+        await sendTask(vEngine === "cosyvoice" ? "帮我用克隆声音导出《" + vTitle + "》的视频。" : "帮我导出《" + vTitle + "》的视频。", "[storycraft:export-video]", { bookId: vId, engine: vEngine }, instr);
+        setStatus(vEngine === "cosyvoice" ? "已提交给助手，助手会先向你确认克隆用的语音文件。" : "已提交视频导出任务，完成后会在下方给出 [打开视频] 链接。");
       });
       return;
     }

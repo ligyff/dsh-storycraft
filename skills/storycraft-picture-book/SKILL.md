@@ -1,11 +1,11 @@
 ---
 name: storycraft-picture-book
-description: 处理 StoryCraft 绘本创作全流程（写故事、生成插画、单页重生成、续写一页、查看历史绘本与翻页检索、导出 PDF），兼容 DSH、Codex、WorkBuddy、DuMate 等 MCP Apps 卡片宿主及 Codex CLI 等纯文本宿主；规定宿主生图工具能力自动判定、确认规则、角色设定图自动启用与回填规范。
+description: 处理 StoryCraft 绘本创作全流程（写故事、生成插画、单页重生成、续写一页、查看历史绘本与翻页检索、导出 PDF 与有声绘本视频），兼容 DSH、Codex、WorkBuddy、DuMate 等 MCP Apps 卡片宿主及 Codex CLI 等纯文本宿主；规定宿主生图工具能力自动判定、确认规则、角色设定图自动启用与回填规范。
 ---
 
 # StoryCraft 绘本流程
 
-当模型上下文或用户消息里出现 `[storycraft:write]`、`[storycraft:illustrate]` 或 `[storycraft:add-page]` 标记（DSH 卡片通过 `ui/update-model-context` 注入模型上下文；不支持该能力的宿主会把标记拼在可见用户消息末尾），或用户明确要求用 StoryCraft 做儿童绘本，或用户口头要求查看自己的历史绘本/绘本列表（如“我都有哪些绘本”“看看历史绘本”）时，必须先加载并遵循本流程。StoryCraft 工具由 `storycraft` MCP 服务提供，工具名通常带 `mcp__storycraft__` 前缀（也可能以 `storycraft` 命名空间展示，按当前会话实际工具列表调用）。
+当模型上下文或用户消息里出现 `[storycraft:write]`、`[storycraft:illustrate]`、`[storycraft:add-page]` 或 `[storycraft:export-video]` 标记（DSH 卡片通过 `ui/update-model-context` 注入模型上下文；不支持该能力的宿主会把标记拼在可见用户消息末尾），或用户明确要求用 StoryCraft 做儿童绘本，或用户口头要求查看自己的历史绘本/绘本列表（如“我都有哪些绘本”“看看历史绘本”）时，必须先加载并遵循本流程。StoryCraft 工具由 `storycraft` MCP 服务提供，工具名通常带 `mcp__storycraft__` 前缀（也可能以 `storycraft` 命名空间展示，按当前会话实际工具列表调用）。
 
 ## 打开卡片
 
@@ -107,6 +107,20 @@ description: 处理 StoryCraft 绘本创作全流程（写故事、生成插画�
 - 保持简短：写故事完成报“已保存 N 页故事”；插画完成报“已回填 M/N 页插画”，失败页列出页码与原因。
 - PDF 由绘本卡片上的“导出 PDF”按钮导出：点击后卡片通过 `ui/message` 提交导出任务，助手调用 `export_book(bookId)` 后，在对话回复里原样输出返回的 `[打开 PDF](本地绝对路径)` Markdown 链接（不要放进代码块），让用户点击在右侧栏或文件预览打开。无卡片宿主或用户在对话里主动要求导出 PDF 时，同样调用 `export_book(bookId)` 并按此格式给出本地文件链接（`pdfUrl` 是随 MCP 服务进程存活的临时 http 链接，仅作备用，不作为主交付）。
 - 收到模型上下文里的 `[storycraft:show]`（卡片“同步最新”按钮）：只调用一次 `show_book(bookId)`（不传 cardKind）弹出最新卡片，不做任何查询或写入，简短回复一句即可。
+
+### 导出有声绘本视频：`[storycraft:export-video]` 或 `export_video`
+
+绘本预览卡片的“导出视频”按钮会提交 `[storycraft:export-video]` 任务（payload 带 `bookId` 和 `engine`），用户也可直接在对话里要求“把这本绘本做成视频”。
+
+1. **工具与产物**：调用 `export_video(bookId, engine?, voice?, bilingual?, refAudio?, refText?)`，本地服务端完成配音、Pillow 画面排版和 FFmpeg 合成（1920×1080 MP4，内嵌软字幕轨，附 `book.srt`）。**不要调用 `show_book` 弹新卡片**，不要运行 `open` 打开外部播放器；回复里原样输出返回的 `[打开视频](本地绝对路径)` Markdown 链接（不放代码块），简短说明页数、时长、配音引擎并请用户试听读音。
+2. **配音引擎选择**：用户未指定时默认 `engine="edge"`（免费微软晓晓 `zh-CN-XiaoxiaoNeural`，联网即用）；用户想要男声可传 `voice="zh-CN-YunxiNeural"`；离线兜底用 `"say"`。
+3. **CosyVoice3 克隆配音（`engine="cosyvoice"`）——必须先问克隆、要语音文件**：
+   - 若调用方尚未给出用户提供的参考语音，**不要直接调 `export_video`**。先用当前宿主的提问工具（DSH `ask_user_question`，其他宿主有原生提问工具则用，否则对话提问）询问用户是否需要克隆声音：提供选项“提供语音文件克隆 (Recommended)”与“改用免费晓晓配音（不克隆）”。用户选后者则直接用 `engine="edge"` 导出；用户取消则不导出、不弹卡片。
+   - 确认克隆后，请用户提供一段语音文件的本地路径（手机语音备忘录 `.m4a` 或 `.wav`/`.mp3` 均可，5–20 秒安静房间干净人声、无背景音乐），并给用户一句可直接照读的示范句（推荐：“晚上好，宝贝。今晚，我们要讲一个关于月亮和小兔子的故事，你准备好了吗？”），告诉用户也可以读自己想说的话。
+   - 拿到语音文件路径后：若本机存在 `~/.agents/skills/cosyvoice3/scripts/run_generate.py`，可执行 `python3 ~/.agents/skills/cosyvoice3/scripts/run_generate.py --prepare-ref "<语音路径>" --out-dir "<绘本目录或当前工作区>" --name ref` 得到 24k WAV 和初步逐字文本（不传 `--out-dir` 默认当前目录也可以）；把识别出的 `ref_text` 发给用户核对，**必须确认逐字文本（同音字错字按原话改正）后再用**。若该脚本不存在，直接使用服务端自动转码后的原语音路径并让用户口述/确认参考文本原话。
+   - 然后只调用一次 `export_video(bookId, engine="cosyvoice", refAudio="<确认的参考音频路径>", refText="<用户确认的录音原话>")`。工具内部会自动启动一次 CosyVoice3 服务、批量合成所有未缓存页并在 finally 中停止及独立验证关闭（进程、端口 8765、/health 均关闭），**不要自行手工启动或残留该服务**。
+4. **前置校验**：有页面未配插画时 `export_video` 会报错并列出缺图页码，把页码告诉用户并提示先在卡片生成插画，不要用缺图页硬凑视频。
+5. **改字重配**：只改了少数页面文字时，工具会按文本哈希复用未变化页面的配音缓存，直接重新调用 `export_video` 即可。
 
 ## 六、纯文本对话流程（无卡片宿主，如 Codex CLI）
 
