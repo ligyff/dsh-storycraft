@@ -108,7 +108,7 @@ DuMate 端按**纯技能**分发（不是插件套件）：源文件在 `packagi
 1. **启动本机 HTTP MCP 服务**（在 Mac 终端运行，需 Node.js 20+，可放后台常驻）：
 
 ```bash
-node /Volumes/samsung/workspace/dsh-storycraft/lib/server.js --http --port 18765
+node <项目目录>/lib/server.js --http --port 18765
 ```
 
 2. **在 DuMate 连接器 / MCP 设置中添加连接器**：协议选 **Streamable HTTP**，名称必须填 `storycraft`（确保已启用），或用 JSON 导入：
