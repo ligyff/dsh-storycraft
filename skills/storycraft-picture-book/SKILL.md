@@ -1,6 +1,6 @@
 ---
 name: storycraft-picture-book
-description: 处理 StoryCraft 绘本创作全流程（写故事、生成插画、单页重生成、续写一页、查看历史绘本与翻页检索、导出 PDF），兼容 MCP Apps 卡片宿主与 Codex CLI 等纯文本宿主；规定宿主生图工具能力自动判定、确认规则、角色设定图自动启用与回填规范。
+description: 处理 StoryCraft 绘本创作全流程（写故事、生成插画、单页重生成、续写一页、查看历史绘本与翻页检索、导出 PDF），兼容 DSH、Codex、WorkBuddy、DuMate 等 MCP Apps 卡片宿主及 Codex CLI 等纯文本宿主；规定宿主生图工具能力自动判定、确认规则、角色设定图自动启用与回填规范。
 ---
 
 # StoryCraft 绘本流程
@@ -9,7 +9,7 @@ description: 处理 StoryCraft 绘本创作全流程（写故事、生成插画�
 
 ## 打开卡片
 
-**仅适用于支持 MCP Apps 卡片渲染的宿主**（如已安装 `dsh-mcp-cards` 的 DSH，或实际能显示卡片的 Codex 桌面端会话）：
+**仅适用于支持 MCP Apps 卡片渲染的宿主**（如已安装 `dsh-mcp-cards` 的 DSH、实际能显示卡片的 Codex 桌面端会话、能显示卡片的 WorkBuddy / DuMate 会话）：
 
 用户说“想做一个儿童绘本”但还没有绘本卡片时，只调用一次 `open_storycraft`（可带创意/主角/页数/画风/语言），然后停止并请用户在卡片里填写或确认。**不要在同一轮继续写故事或生成插画**；每一步等用户在卡片里点击后再继续。
 
@@ -28,7 +28,7 @@ description: 处理 StoryCraft 绘本创作全流程（写故事、生成插画�
 - **不要用插画方案卡片确认**：StoryCraft 只有三种展示卡片——设定卡（`setup`）、故事卡（`story`）、绘本卡（`book`）。没有“插画方案确认卡”。
 - **需要确认时优先用原生提问工具，没有则用对话确认**：当存在歧异或宿主生图工具要求确认张数/费用时：
   - DSH：调用原生工具 `ask_user_question`（在 PTC 中为 `tools.ask_user_question`）。多个问题合并到**同一次**调用，推荐选项放第一个并在标签末尾加 `(Recommended)`。用户跳过或取消（`selected` 为空且没有 `custom`，或工具报错取消）则**不要生成图片**，也不要调用 `show_book`；简短回复“已取消，本次未生成图片”。
-  - Codex 等其他宿主：若有当前模式可调用的原生提问工具（如 `request_user_input`）则使用；否则直接在回复中列出编号选项、张数和费用说明请用户回复确认。**未得到明确同意前不生图**；用户取消或拒绝则回复“已取消，本次未生成图片”。
+  - Codex、WorkBuddy、DuMate 等其他宿主：若有当前模式可调用的原生提问工具（如 Codex 的 `request_user_input`、DuMate 的 `question`）则使用；否则直接在回复中列出编号选项、张数和费用说明请用户回复确认。**未得到明确同意前不生图**；用户取消或拒绝则回复“已取消，本次未生成图片”。
 - **卡片宿主每轮最多一张 StoryCraft 卡片**：`list_books`、`get_book`、`save_story`、`get_illustration_job`、`set_image_plan`、`attach_illustrations`、`add_page` 都不渲染卡片；只有 `open_storycraft` 和 `show_book` 出卡片。卡片任务完成后只调用一次 `show_book`（纯文本流程不需要调用 `show_book`）。
 - **语言严格按绘本设定**：`language === "中文"` 时每页 `textEn` 必须是空字符串 `""`（服务端会强制清空）；`双语` 时每页必须同时有中文 `text` 和英文 `textEn`。
 - 所有 AI 生成内容需提醒家长审核后再给孩子阅读（卡片已有固定提示，聊天里不必反复啰嗦）。
@@ -48,7 +48,7 @@ description: 处理 StoryCraft 绘本创作全流程（写故事、生成插画�
 
 ### 第 1 步：查工具能力并自动定方案（不问用户）
 
-查看当前宿主可用的生图工具（DSH 中如 `workbuddy_draw_image`；Codex 中为内置生图工具 `image_gen` 或 `$imagegen` 技能，通常支持参考图、单次 1 张、不支持组图）的**名称、说明与参数 schema**，判断：是否支持参考图（如 `image` 参数或参考图输入）、是否支持组图/一次多张、单次上限、可用尺寸。不要为探测而真实调用生图工具。
+查看当前宿主可用的生图工具（DSH 与 WorkBuddy 中如 `workbuddy_draw_image`；Codex 中为内置生图工具 `image_gen` 或 `$imagegen` 技能，通常支持参考图、单次 1 张、不支持组图；DuMate 中如内置 `baidu-image-gen` 技能或宿主其他生图工具）的**名称、说明与参数 schema**，判断：是否支持参考图（如 `image` 参数、`image_paths` 参数或参考图输入）、是否支持组图/一次多张、单次上限、可用尺寸。若生图依赖脚本批量执行（如 `baidu-image-gen`），脚本一次跑多张不等于模型原生组图一致性，按单次 1 张逐页（`supportsGroup=false`）处理更稳妥。不要为探测而真实调用生图工具。
 
 调用 `set_image_plan(bookId, toolName, supportsReference, supportsGroup, maxBatch, notes, mode?)` 保存探测结果（此工具不出卡片）。返回值里的 `imagePlan` 是服务端自动定好的方案：
 - **不支持组图（`supportsGroup=false`）**：服务端已强制 `mode="single"`；若工具支持参考图，`useCharacterRef` 已自动设为 `true`（用角色设定图保障角色一致性）。
@@ -63,7 +63,7 @@ description: 处理 StoryCraft 绘本创作全流程（写故事、生成插画�
 - 需要弹确认框的情形：
   1. **生成范围有歧异**：用户没有指定 `sceneIds`（即点了“生成插画”而非“重画此页”），且**部分页已有插画、部分页未配图**——不确定是只补缺失还是全部重画。问题选项示例：“只生成未配图的 N 页 (Recommended)” vs “重新生成全部 M 页”。
   2. **组图方式有歧异**：`plan.supportsGroup=true` 且用户未指定方式——询问组图一次生成还是逐页生成（把推荐项放第一）。若用户选了 `mode` 变化导致需要角色设定图开关改变，重新调用一次 `set_image_plan` 让服务端按新 `mode` 计算 `useCharacterRef`。
-  3. **宿主生图工具自身的确认规则**：例如 `workbuddy_draw_image` 规定一次要出超过 1 张必须先报张数和两档单价并等用户明确同意。**必须遵守**，按核心原则的确认方式（原生提问工具或对话编号选项）把报价和总张数写清楚让用户确认（例如“生成 N 页插画 + 可能 1 张角色设定图，约多少费用/额度”，选项“确认生成 (Recommended)” / “取消”）。
+  3. **宿主生图工具自身的确认规则**：例如 `workbuddy_draw_image` 规定一次要出超过 1 张必须先报张数和两档单价并等用户明确同意。**必须遵守**，按核心原则的确认方式（原生提问工具或对话编号选项）把报价和总张数写清楚让用户确认（例如“生成 N 页插画 + 可能 1 张角色设定图，约多少费用/额度”，选项“确认生成 (Recommended)” / “取消”）；又如 DuMate 的 `baidu-image-gen` 技能要求展示「生成配置」与「逐图内容」两张表并调用 `question` 确认后才执行——这类强制确认规则同样必须遵守。
 - 注意：角色设定图（`useCharacterRef`）在 `!supportsGroup` 时已经由服务端自动决定，**禁止把它单独拿出来问用户**。
 - 有多个问题需要确认时合并到**一次**提问里问完，不要拆成多轮追问。
 
@@ -78,7 +78,7 @@ description: 处理 StoryCraft 绘本创作全流程（写故事、生成插画�
    - **逐页（`plan.mode === "single"`）**：每页 1 张，用 `prompts[i].prompt`、`prompts[i].size`。若 `job.plan.useCharacterRef=true` 且 `job.characterRefPath` 存在，且宿主生图工具支持参考图参数（如 `workbuddy_draw_image` 的 `image`，或 Codex `image_gen` 的参考图输入），按该工具的参数规范传入 `job.characterRefPath` 保持角色一致。
    - **组图（`plan.mode === "group"` 且 `job.groupPrompt` 存在）**：按宿主生图工具的组图参数规范调用；不熟悉该工具组图参数时退回逐页生成并说明。
    - 失败页最多重试 1 次；不要重生成已成功的页。遵守宿主生图工具关于积分/计费的规则（例如未拿到图但请求可能已发出时，不要擅自重发扣费请求）。
-4. 用 `attach_illustrations(bookId, images=[...])` 回填，**每批最多 4 张**，可多次调用（都不出卡片）。每项 `{ "sceneId": 页码, "url": "..." }` 或 `{ "sceneId": 页码, "path": "..." }`（Codex 等本地生图工具返回本地图片文件路径时优先传 `path`）；失败页传 `{ "sceneId": 页码, "error": "原因" }`。
+4. 用 `attach_illustrations(bookId, images=[...])` 回填，**每批最多 4 张**，可多次调用（都不出卡片）。每项 `{ "sceneId": 页码, "url": "..." }` 或 `{ "sceneId": 页码, "path": "..." }`（Codex 等本地生图工具返回本地图片文件路径且确认 MCP 服务进程可读时优先传 `path`；若图片在 DuMate 等隔离沙箱/工作区中、路径可达性不确定，改用可直接访问的 `url` 或 base64 `dataUrl` 回填）；失败页传 `{ "sceneId": 页码, "error": "原因" }`。
 5. **卡片宿主在所有批次完成后调用 `show_book(bookId)` 恰好一次**（纯文本流程跳过 `show_book`）。聊天里只回一句完成状态：成功几页、失败几页及原因、扣费情况（若工具返回了额度/积分消耗）。
 
 ### 单页重画

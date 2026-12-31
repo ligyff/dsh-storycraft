@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import {
   CallToolRequestSchema,
   ListResourcesRequestSchema,
@@ -535,21 +536,62 @@ function handleHttp(req: IncomingMessage, res: ServerResponse) {
   }
 }
 
-async function startHttp(): Promise<void> {
-  const httpServer = createServer(handleHttp)
+async function startHttp(
+  port = 0,
+  onMcp?: (req: IncomingMessage, res: ServerResponse) => Promise<void>,
+): Promise<void> {
+  const httpServer = createServer((req, res) => {
+    const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname
+    if (onMcp && pathname === '/mcp') {
+      onMcp(req, res).catch((error) => {
+        process.stderr.write(`[storycraft] mcp http error: ${String(error)}\n`)
+        if (!res.headersSent) res.writeHead(500)
+        if (!res.writableEnded) res.end()
+      })
+      return
+    }
+    handleHttp(req, res)
+  })
   await new Promise<void>((resolve, reject) => {
     httpServer.once('error', reject)
-    httpServer.listen(0, '127.0.0.1', () => {
+    httpServer.listen(port, '127.0.0.1', () => {
       const address = httpServer.address() as AddressInfo
       baseUrl = `http://127.0.0.1:${address.port}`
       resolve()
     })
   })
-  const shutdown = () => { httpServer.close(() => process.exit(0)) }
+  const shutdown = () => {
+    httpServer.close(() => process.exit(0))
+    httpServer.closeIdleConnections()
+    setTimeout(() => process.exit(0), 2000).unref()
+  }
   process.once('SIGINT', shutdown)
   process.once('SIGTERM', shutdown)
-  process.stdin.once('end', shutdown)
+  if (!onMcp) process.stdin.once('end', shutdown)
   process.stderr.write(`[storycraft] local http ${baseUrl}\n`)
+}
+
+async function handleMcpHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Mcp-Session-Id, Mcp-Protocol-Version')
+  res.setHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id')
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204).end()
+    return
+  }
+  // 无会话态：每次请求独立 Server/Transport，适配 DuMate 等远端 HTTP 连接器
+  const server = createMcpServer()
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
+  res.once('close', () => { void server.close() })
+  await server.connect(transport)
+  let body: unknown
+  if (req.method === 'POST') {
+    const chunks: Buffer[] = []
+    for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+    body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+  }
+  await transport.handleRequest(req, res, body)
 }
 
 function createMcpServer(): Server {
@@ -758,6 +800,15 @@ function createMcpServer(): Server {
 }
 
 async function main(): Promise<void> {
+  const args = process.argv.slice(2)
+  if (args.includes('--http')) {
+    const portIdx = args.indexOf('--port')
+    const port = Number(portIdx >= 0 ? args[portIdx + 1] : process.env.STORYCRAFT_MCP_PORT ?? 18765)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`无效端口: ${String(port)}`)
+    await startHttp(port, handleMcpHttp)
+    process.stderr.write(`[storycraft] streamable http mcp ready: http://127.0.0.1:${port}/mcp\n`)
+    return
+  }
   await startHttp()
   const server = createMcpServer()
   const transport = new StdioServerTransport()

@@ -1,0 +1,29 @@
+{
+  "name": "storycraft",
+  "version": "0.3.1",
+  "description": "StoryCraft 儿童绘本创作：宿主模型写故事、宿主生图工具出插画，支持 MCP Apps 创作卡片、纯文本降级流程、历史绘本与 PDF 导出。",
+  "description_en": "StoryCraft picture-book studio: the host model writes the story and generates illustrations, with MCP Apps cards, text fallback, history books, and PDF export.",
+  "author": {
+    "name": "ligyff",
+    "url": "https://github.com/ligyff"
+  },
+  "homepage": "https://github.com/ligyff/storycraft-mcp",
+  "repository": "https://github.com/ligyff/storycraft-mcp",
+  "license": "MIT",
+  "keywords": [
+    "picture-book",
+    "children",
+    "story",
+    "mcp-apps",
+    "illustration"
+  ],
+  "mcpServers": {
+    "storycraft": {
+      "command": "node",
+      "args": [
+        "${CODEBUDDY_PLUGIN_ROOT}/lib/server.js"
+      ]
+    }
+  },
+  "skills": "./skills/"
+}

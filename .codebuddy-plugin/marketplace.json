@@ -1,0 +1,18 @@
+{
+  "name": "storycraft-local",
+  "description": "StoryCraft 绘本工坊插件市场（StoryCraft plugin marketplace）",
+  "owner": {
+    "name": "ligyff",
+    "url": "https://github.com/ligyff"
+  },
+  "plugins": [
+    {
+      "name": "storycraft",
+      "description": "StoryCraft 儿童绘本创作：宿主模型写故事、宿主生图工具出插画，支持创作卡片、对话改稿、历史绘本与 PDF 导出。",
+      "version": "0.3.1",
+      "source": "./",
+      "category": "productivity"
+    }
+  ],
+  "version": "0.3.1"
+}

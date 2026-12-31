@@ -16,7 +16,9 @@
     "mcp-apps",
     "storycraft",
     "picture-book",
-    "children"
+    "children",
+    "workbuddy",
+    "dumate"
   ],
   "type": "module",
   "icon": "./icon.svg",
@@ -34,8 +36,10 @@
     "cordis.patch.yml",
     "skills",
     ".codex-plugin",
+    ".codebuddy-plugin",
     ".mcp.json",
     ".agents",
+    "packaging",
     "locale",
     "docs",
     "icon.svg",
@@ -51,7 +55,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "prepack": "node scripts/build.mjs"
+    "prepack": "node scripts/build.mjs",
+    "build:dumate": "node scripts/build-dumate.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.25.0",
