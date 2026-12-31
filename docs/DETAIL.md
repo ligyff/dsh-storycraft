@@ -9,7 +9,7 @@
 3. 助手在模型上下文里收到任务，写完故事后返回一张新的“② 故事编辑”卡片。卡片左侧是页码列表，右侧一次编辑一页，输入会自动保存。
 4. 点 **生成插画**：助手先查看宿主生图工具能力并调用 `set_image_plan`。不支持组图时服务端**自动**设为逐页生成、并在支持参考图时**自动**启用角色设定图，不再弹插画方案卡片让你勾选。
 5. 只有当存在歧异（部分页已有插画要补缺失还是全画、支持组图时选哪种方式）或宿主生图工具要求确认张数/费用时，助手才会调用 DSH 原生 `ask_user_question` 弹出确认框（合并成一次提问）；你取消则不生成图片。
-6. 确认后生图并回填，最后只弹一张“绘本预览”卡片，可翻页、单页重生成、点 **下载 PDF**。
+6. 确认后生图并回填，最后只弹一张“绘本预览”卡片，可翻页、单页重生成、点 **导出 PDF**（助手会在对话回复里给出 `[打开 PDF](...)` 本地文件链接，点击即可在右侧栏或文件预览打开）。
 7. 故事卡片左侧支持 **＋ 添加一页**（直接添加空白页，无需经过模型）、**让助手续写一页**，编辑区可 **删除本页**、**生成此页/重画此页**。
 8. 对话里只显示口语化的一句话；`[storycraft:...]` 任务参数通过 `ui/update-model-context` 注入模型上下文。
 
@@ -23,14 +23,16 @@
 
 ## 文件位置
 
-- 会话数据：`~/.dsh/storycraft/books/<bookId>/book.json`
-- 插画：`~/.dsh/storycraft/books/<bookId>/images/`
-- PDF：`~/.dsh/storycraft/books/<bookId>/book-*.pdf`
+- 默认根目录：`~/.storycraft`（所有平台默认共用；首次启动自动迁移旧的 `~/.dsh/storycraft`，可用绝对路径环境变量 `STORYCRAFT_HOME` 覆盖）
+- 会话数据：`~/.storycraft/books/<bookId>/book.json`
+- 插画：`~/.storycraft/books/<bookId>/images/`
+- PDF：`~/.storycraft/books/<bookId>/book-*.pdf`
 
 ## 依赖
 
-- DSH 已安装并启用 `dsh-mcp-cards`（MCP Apps 卡片渲染器）。
-- 宿主有可用的生图工具。没有生图工具时，卡片仍可写故事，插画需要复制 prompt 手动生成。
+- DSH：已安装并启用 `dsh-mcp-cards`（MCP Apps 卡片渲染器）。Codex：通过本地 marketplace 安装 `storycraft` 插件即可（详见 README“安装（Codex 插件）”），无需 `dsh-mcp-cards`。
+- 宿主有可用的生图工具（DSH 如 `workbuddy_draw_image`，Codex 如内置 `image_gen`）。没有生图工具时，仍可正常写故事和修改文字。
+- 在 Codex CLI 等不渲染 `ui://` 卡片的环境中，插件自动按纯文本对话流程推进，可直接在对话里改页、导出 PDF（`export_book` 返回本地 PDF 路径 `pdfPath`）。
 
 ## 已知限制
 

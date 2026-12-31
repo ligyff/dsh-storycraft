@@ -8,11 +8,13 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import {
   CallToolRequestSchema,
   ListResourcesRequestSchema,
+  ListResourceTemplatesRequestSchema,
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js'
 import { CARD_HTML } from './card.ts'
 import { generateBookPdf } from './pdf.ts'
+import { imageResourceUri, loadPreview, parseImageResourceUri } from './preview.ts'
 import {
   addPage,
   applyStory,
@@ -22,14 +24,16 @@ import {
   buildIllustrationJob,
   cardState,
   createBook,
+  DEFAULT_HISTORY_PAGE_SIZE,
   imagesDir,
+  listBooks,
   loadBook,
   saveBook,
   setImagePlan,
   updateBookParams,
   updatePage,
 } from './store.ts'
-import type { Book, CardKind, ImageInput } from './types.ts'
+import type { Book, BookListResult, BookSummary, CardKind, CardState, ImageInput } from './types.ts'
 
 const UI_RESOURCE = 'ui://storycraft/card.html'
 const RESOURCE_MIME = 'text/html;profile=mcp-app'
@@ -37,16 +41,16 @@ const TOKEN = randomBytes(16).toString('hex')
 let baseUrl = ''
 
 const UI_META = { ui: { resourceUri: UI_RESOURCE } }
-const APP_ONLY_META = { ui: { visibility: ['app'] } }
 
 const TOOLS = [
   {
     name: 'open_storycraft',
-    description: '打开 StoryCraft 儿童绘本创作卡片。可以预先带上故事创意、主角、页数和画风；不传 bookId 时会新建一本绘本。返回一张交互卡片。',
+    description: '打开 StoryCraft 儿童绘本创作卡片或历史绘本列表卡片。用户口头问“我有哪些绘本 / 我都有哪些绘本 / 看看历史绘本 / 我的绘本列表”且当前宿主支持卡片时，传 view="history" 弹历史列表卡片，不要用 list_books 罗列文字清单代替。可以预先带上故事创意、主角、页数和画风；不传 bookId 且未指定 view="history" 时会新建一本绘本。',
     inputSchema: {
       type: 'object',
       properties: {
         bookId: { type: 'string', description: '已有绘本 id，可选；不传则新建' },
+        view: { type: 'string', enum: ['history'], description: '传 history 时打开历史绘本列表卡片（第 1 页，不创建新绘本）；卡片宿主下用户查有哪些绘本时优先用此参数' },
         idea: { type: 'string', description: '故事创意' },
         character: { type: 'string', description: '主角名字' },
         pages: { type: 'number', description: '页数 1-30，默认 8' },
@@ -57,6 +61,19 @@ const TOOLS = [
       additionalProperties: false,
     },
     _meta: UI_META,
+  },
+  {
+    name: 'list_books',
+    description: '分页查询历史绘本数据（不渲染卡片，只返回文本与 JSON）。仅用于纯文本宿主（如 Codex CLI）列历史清单、用户明确要求文字清单/按关键词筛选/对话内翻页时调用；支持卡片的宿主中，用户首次说“我有哪些绘本/看看历史绘本”应改用 open_storycraft({ view: "history" }) 弹列表卡片。选定某本后再用 open_storycraft(bookId) 或 show_book(bookId) 打开。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '可选关键词，匹配标题、故事创意或主角名字' },
+        page: { type: 'number', description: '页码，从 1 开始，默认 1；超出总页数时自动取最后一页' },
+        pageSize: { type: 'number', description: '每页本数，默认 12，范围 1-50' },
+      },
+      additionalProperties: false,
+    },
   },
   {
     name: 'get_book',
@@ -199,18 +216,17 @@ const TOOLS = [
   },
   {
     name: 'delete_page',
-    description: '卡片内部使用：删除绘本的某一页（至少保留 1 页）。',
+    description: '删除绘本的某一页（至少保留 1 页）。卡片删除按钮或对话中按用户要求删页时调用。',
     inputSchema: {
       type: 'object',
       properties: { bookId: { type: 'string' }, sceneId: { type: 'number' } },
       required: ['bookId', 'sceneId'],
       additionalProperties: false,
     },
-    _meta: APP_ONLY_META,
   },
   {
     name: 'update_params',
-    description: '卡片内部使用：保存创作设定（创意、主角、页数、画风、语言）。',
+    description: '保存创作设定（创意、主角、页数、画风、语言、年龄段）。卡片自动保存或纯文本对话确认/修改设定时调用。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -226,11 +242,10 @@ const TOOLS = [
       required: ['bookId'],
       additionalProperties: false,
     },
-    _meta: APP_ONLY_META,
   },
   {
     name: 'update_page',
-    description: '卡片内部使用：保存某一页的中英文文字修改。',
+    description: '保存某一页的中英文文字修改。卡片编辑或纯文本对话中按用户要求修改某一页时调用。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -243,11 +258,10 @@ const TOOLS = [
       required: ['bookId', 'sceneId'],
       additionalProperties: false,
     },
-    _meta: APP_ONLY_META,
   },
   {
     name: 'export_book',
-    description: '卡片内部使用：把当前绘本排版为 PDF 并返回本地预览/下载地址。',
+    description: '把当前绘本排版为 PDF 并保存到本地，返回本地文件路径 pdfPath 和可直接展示给用户的 Markdown 链接（[打开 PDF](本地绝对路径)）。卡片“导出 PDF”或用户在对话中要求导出 PDF 时调用；用户在宿主聊天正文点击该链接即可在右侧栏或文件预览中打开 PDF。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -257,7 +271,6 @@ const TOOLS = [
       required: ['bookId'],
       additionalProperties: false,
     },
-    _meta: APP_ONLY_META,
   },
 ]
 
@@ -271,7 +284,7 @@ function pdfUrl(bookId: string, filename: string): string {
 
 function kindFromBook(book: Book): CardKind {
   if (book.pages.length === 0) return 'setup'
-  if (book.pages.every(p => p.image !== undefined)) return 'book'
+  if (book.pages.every(p => typeof p.image === 'string' && p.image !== '')) return 'book'
   return 'story'
 }
 
@@ -284,6 +297,68 @@ function stateResult(book: Book, cardKind: CardKind, notice?: string) {
   return {
     content: [{ type: 'text', text: `StoryCraft 绘本 ${book.id}：${book.pages.length} 页，${book.pages.filter(p => p.image !== undefined).length} 页有插画。` }],
     structuredContent: state as unknown as Record<string, unknown>,
+  }
+}
+
+function bookStageLabel(b: BookSummary): string {
+  if (b.totalPages === 0) return '设定中'
+  return b.illustratedPages >= b.totalPages ? '已成书' : '故事编辑中'
+}
+
+function historyState(result: BookListResult, query: string): CardState {
+  const books = result.books.map(b => ({
+    ...b,
+    ...(b.coverFile === undefined
+      ? {}
+      : {
+          coverUrl: `${imageUrlPrefix()}/${b.id}/${encodeURIComponent(b.coverFile)}?v=${encodeURIComponent(b.updatedAt)}`,
+          coverResourceUri: imageResourceUri(b.id, 'cover', b.coverFile),
+        }),
+  }))
+  return {
+    view: 'storycraft',
+    cardKind: 'history',
+    bookId: '',
+    title: '',
+    idea: '',
+    character: '',
+    requestedPages: 0,
+    style: '',
+    language: '双语',
+    ageRange: '',
+    characterDescription: '',
+    hasCharacterRef: false,
+    pages: [],
+    stage: 'setup',
+    outputDir: '',
+    updatedAt: new Date().toISOString(),
+    books,
+    total: result.total,
+    page: result.page,
+    pageSize: result.pageSize,
+    totalPages: result.totalPages,
+    ...(query === '' ? {} : { query }),
+  }
+}
+
+function historyToolResult(result: BookListResult, query: string, fromCardTool = false) {
+  const hint = fromCardTool
+    ? '提示：已返回历史列表卡片数据，请简短提示用户在卡片内搜索、翻页或打开绘本，不要再调用 open_storycraft 重复弹卡。'
+    : '提示：若当前宿主支持卡片且用户只是想浏览有哪些绘本（而非关键词检索或对话内翻页），应改调一次 open_storycraft({ view: "history" }) 弹历史列表卡片并停止，不要只输出文字清单；纯文本宿主或检索翻页时继续用 list_books（上一页/下一页传对应 page）；打开某本用 open_storycraft(bookId)（纯文本对话选定后直接继续创作流程）。'
+  const summary = result.total === 0
+    ? [query.trim() === '' ? '还没有保存过绘本。' : `没有找到匹配“${query}”的绘本。`]
+    : [
+        `共 ${result.total} 本绘本，第 ${result.page}/${result.totalPages} 页（每页 ${result.pageSize} 本）：`,
+        ...result.books.map((b, i) => {
+          const num = (result.page - 1) * result.pageSize + i + 1
+          const name = b.title || b.idea || b.character || '未命名绘本'
+          return `${num}. 《${name}》(${b.id}) — ${bookStageLabel(b)}，配图 ${b.illustratedPages}/${b.totalPages} 页，${b.style}，更新于 ${b.updatedAt}`
+        }),
+      ]
+  const lines = [...summary, hint]
+  return {
+    content: [{ type: 'text' as const, text: lines.join('\n') }],
+    structuredContent: historyState(result, query) as unknown as Record<string, unknown>,
   }
 }
 
@@ -470,9 +545,10 @@ async function startHttp(): Promise<void> {
       resolve()
     })
   })
-  const shutdown = () => { httpServer.close() }
+  const shutdown = () => { httpServer.close(() => process.exit(0)) }
   process.once('SIGINT', shutdown)
   process.once('SIGTERM', shutdown)
+  process.stdin.once('end', shutdown)
   process.stderr.write(`[storycraft] local http ${baseUrl}\n`)
 }
 
@@ -490,18 +566,37 @@ function createMcpServer(): Server {
       name: 'StoryCraft 绘本卡片',
       description: 'StoryCraft 儿童绘本创作与预览卡片',
       mimeType: RESOURCE_MIME,
-      _meta: { ui: { csp: { resourceDomains: ['http://127.0.0.1:*'] } } },
+      _meta: { ui: { csp: { resourceDomains: baseUrl ? [baseUrl] : [] } } },
     }] as never,
   }))
 
+  server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({
+    resourceTemplates: [{
+      uriTemplate: 'storycraft-image://{bookId}/{variant}/{filename}',
+      name: '绘本插画预览图',
+      description: 'cover / preview / thumb 三档按需加载的插画预览资源',
+    }],
+  }))
+
   server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
-    if (request.params.uri !== UI_RESOURCE) throw new Error(`未知资源: ${request.params.uri}`)
+    if (request.params.uri !== UI_RESOURCE) {
+      const imageRef = parseImageResourceUri(request.params.uri)
+      if (!imageRef) throw new Error(`未知资源: ${request.params.uri}`)
+      const img = await loadPreview(imageRef.bookId, imageRef.variant, imageRef.file)
+      return {
+        contents: [{
+          uri: request.params.uri,
+          mimeType: img.mimeType,
+          blob: readFileSync(img.path).toString('base64'),
+        }],
+      } as never
+    }
     return {
       contents: [{
         uri: UI_RESOURCE,
         mimeType: RESOURCE_MIME,
         text: CARD_HTML,
-        _meta: { ui: { csp: { resourceDomains: ['http://127.0.0.1:*'] } } },
+        _meta: { ui: { csp: { resourceDomains: baseUrl ? [baseUrl] : [] } } },
       }] as never,
     }
   })
@@ -512,6 +607,9 @@ function createMcpServer(): Server {
     try {
       switch (name) {
         case 'open_storycraft': {
+          if (args.view === 'history') {
+            return historyToolResult(listBooks({ page: 1, pageSize: DEFAULT_HISTORY_PAGE_SIZE }), '', true)
+          }
           const book = typeof args.bookId === 'string' && args.bookId !== ''
             ? loadBook(assertBookId(args.bookId))
             : createBook({
@@ -523,6 +621,11 @@ function createMcpServer(): Server {
                 ageRange: typeof args.ageRange === 'string' ? args.ageRange : undefined,
               })
           return stateResult(book, book.pages.length === 0 ? 'setup' : kindFromBook(book))
+        }
+        case 'list_books': {
+          const query = typeof args.query === 'string' ? args.query : ''
+          const result = listBooks({ query, page: Number(args.page), pageSize: Number(args.pageSize) })
+          return historyToolResult(result, query)
         }
         case 'get_book': {
           const book = loadBook(assertBookId(String(args.bookId ?? '')))
@@ -627,11 +730,20 @@ function createMcpServer(): Server {
           const book = loadBook(assertBookId(String(args.bookId ?? '')))
           if (book.pages.length === 0) throw new Error('请先生成故事')
           const filename = await generateBookPdf(book)
-          const state = cardState(book, imageUrlPrefix(), 'book', 'PDF 已生成。')
-          state.pdfUrl = pdfUrl(book.id, filename)
+          const state = cardState(book, imageUrlPrefix(), 'book', 'PDF 已导出。')
+
+          const pdfPath = join(bookDir(book.id), filename)
+          const pdfLink = pdfUrl(book.id, filename)
+          const mdTarget = /\s/.test(pdfPath) ? `<${pdfPath}>` : pdfPath
+          const mdLink = `[打开 PDF](${mdTarget})`
+          const structured = { ...state, pdfUrl: pdfLink, pdfPath, pdfMarkdownLink: mdLink }
+
           return {
-            content: [{ type: 'text' as const, text: `PDF 已生成：${state.pdfUrl}` }],
-            structuredContent: state as unknown as Record<string, unknown>,
+            content: [{
+              type: 'text' as const,
+              text: `PDF 已导出。本地文件：${pdfPath}\n请把下面这行链接原样发给用户（不要放进代码块，不要改成 http://127.0.0.1 链接）：\n${mdLink}`,
+            }],
+            structuredContent: structured as unknown as Record<string, unknown>,
           }
         }
         default:

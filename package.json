@@ -1,15 +1,15 @@
 {
-  "name": "dsh-storycraft",
+  "name": "storycraft-mcp",
   "version": "0.3.1",
   "description": "StoryCraft 儿童绘本 MCP Apps 卡片：宿主模型写故事、宿主生图工具出插画，插件负责流程编排、会话存储与 PDF 导出",
   "author": "ligyff",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ligyff/dsh-storycraft.git"
+    "url": "git+https://github.com/ligyff/storycraft-mcp.git"
   },
-  "homepage": "https://github.com/ligyff/dsh-storycraft",
-  "bugs": "https://github.com/ligyff/dsh-storycraft/issues",
+  "homepage": "https://github.com/ligyff/storycraft-mcp",
+  "bugs": "https://github.com/ligyff/storycraft-mcp/issues",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -33,6 +33,9 @@
     "lib",
     "cordis.patch.yml",
     "skills",
+    ".codex-plugin",
+    ".mcp.json",
+    ".agents",
     "locale",
     "docs",
     "icon.svg",

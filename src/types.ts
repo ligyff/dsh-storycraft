@@ -7,7 +7,7 @@ export interface BookPage {
 }
 
 export type BookStage = 'setup' | 'story' | 'illustrating' | 'book'
-export type CardKind = 'setup' | 'story' | 'plan' | 'book'
+export type CardKind = 'setup' | 'story' | 'plan' | 'book' | 'history'
 
 export interface ImagePlan {
   toolName: string
@@ -39,11 +39,39 @@ export interface Book {
   updatedAt: string
 }
 
+export interface BookSummary {
+  id: string
+  title: string
+  idea: string
+  character: string
+  style: string
+  language: string
+  ageRange: string
+  stage: BookStage
+  totalPages: number
+  illustratedPages: number
+  coverFile?: string
+  coverUrl?: string
+  coverResourceUri?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface BookListResult {
+  books: BookSummary[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
 export interface CardPage {
   id: number
   text: string
   textEn: string
   imageUrl?: string
+  imageResourceUri?: string
+  thumbResourceUri?: string
   imageError?: string
 }
 
@@ -70,6 +98,12 @@ export interface CardState {
   outputDir: string
   updatedAt: string
   notice?: string
+  books?: BookSummary[]
+  total?: number
+  page?: number
+  pageSize?: number
+  totalPages?: number
+  query?: string
 }
 
 export interface IllustrationPrompt {

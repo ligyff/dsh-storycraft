@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "storycraft": {
+      "title": "StoryCraft 绘本工坊",
+      "description": "StoryCraft 儿童绘本 MCP 服务：会话与页面存储、插画 prompt、图片回填与 PDF 导出。",
+      "command": "node",
+      "args": [
+        "./lib/server.js"
+      ],
+      "cwd": ".",
+      "startup_timeout_sec": 30,
+      "tool_timeout_sec": 600
+    }
+  }
+}

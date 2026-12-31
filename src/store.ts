@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BOOKS_ROOT, DEFAULT_PAGES, DEFAULT_STYLE, clampPages } from './config.ts'
-import type { Book, BookPage, BookStage, CardKind, CardState, IllustrationJob, IllustrationPrompt } from './types.ts'
+import type { Book, BookListResult, BookPage, BookStage, BookSummary, CardKind, CardState, IllustrationJob, IllustrationPrompt } from './types.ts'
 import { CHARACTER_SIZE, DEFAULT_AGE_RANGE, IMAGE_SIZE, ageWritingGuide, styleDescription } from './config.ts'
+import { imageResourceUri } from './preview.ts'
 
 const BOOK_ID_PATTERN = /^bk_[a-z0-9]{6,16}$/
 
@@ -34,11 +35,60 @@ export function loadBook(id: string): Book {
   return JSON.parse(readFileSync(file, 'utf8')) as Book
 }
 
+export const DEFAULT_HISTORY_PAGE_SIZE = 12
+
+export function listBooks(input: { query?: string; page?: number; pageSize?: number } = {}): BookListResult {
+  const summaries: BookSummary[] = []
+  if (existsSync(BOOKS_ROOT)) {
+    for (const entry of readdirSync(BOOKS_ROOT, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !BOOK_ID_PATTERN.test(entry.name)) continue
+      try {
+        const raw = JSON.parse(readFileSync(join(BOOKS_ROOT, entry.name, 'book.json'), 'utf8')) as Partial<Book>
+        const pages = Array.isArray(raw.pages) ? raw.pages : []
+        const illustratedPages = pages.filter(p => typeof p?.image === 'string' && p.image !== '').length
+        const firstPageImage = pages.find(p => typeof p?.image === 'string' && p.image !== '')?.image
+        const coverFile = firstPageImage || (typeof raw.characterRef === 'string' && raw.characterRef !== '' ? raw.characterRef : undefined)
+        const createdAt = typeof raw.createdAt === 'string' ? raw.createdAt : ''
+        summaries.push({
+          id: entry.name,
+          title: typeof raw.title === 'string' ? raw.title : '',
+          idea: typeof raw.idea === 'string' ? raw.idea : '',
+          character: typeof raw.character === 'string' ? raw.character : '',
+          style: typeof raw.style === 'string' ? raw.style : '',
+          language: typeof raw.language === 'string' ? raw.language : '双语',
+          ageRange: typeof raw.ageRange === 'string' ? raw.ageRange : '',
+          stage: raw.stage ?? 'setup',
+          totalPages: pages.length,
+          illustratedPages,
+          ...(coverFile === undefined ? {} : { coverFile }),
+          createdAt,
+          updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : createdAt,
+        })
+      } catch {
+        // 跳过损坏或不完整的绘本目录，不影响其余历史记录展示。
+      }
+    }
+  }
+
+  const q = (input.query ?? '').trim().toLowerCase()
+  const filtered = summaries
+    .filter(b => q === '' || [b.title, b.idea, b.character].some(v => v.toLowerCase().includes(q)))
+    .sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0) || a.id.localeCompare(b.id))
+
+  const rawSize = Math.round(Number(input.pageSize) || DEFAULT_HISTORY_PAGE_SIZE)
+  const pageSize = Math.max(1, Math.min(50, rawSize))
+  const total = filtered.length
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const page = Math.min(Math.max(1, Math.round(Number(input.page) || 1)), totalPages)
+  const start = (page - 1) * pageSize
+
+  return { books: filtered.slice(start, start + pageSize), total, page, pageSize, totalPages }
+}
 export function saveBook(book: Book): void {
   const dir = bookDir(book.id)
   mkdirSync(imagesDir(book.id), { recursive: true })
   book.updatedAt = new Date().toISOString()
-  const tmp = `${bookFile(book.id)}.tmp`
+  const tmp = `${bookFile(book.id)}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`
   writeFileSync(tmp, JSON.stringify(book, null, 2), 'utf8')
   renameSync(tmp, bookFile(book.id))
 }
@@ -284,7 +334,11 @@ export function cardState(book: Book, imageBaseUrl: string, cardKind: CardKind, 
       id: p.id,
       text: p.text,
       textEn: p.textEn,
-      ...(p.image === undefined ? {} : { imageUrl: imageUrl(p.image) }),
+      ...(p.image === undefined ? {} : {
+        imageUrl: imageUrl(p.image),
+        imageResourceUri: imageResourceUri(book.id, 'preview', p.image),
+        thumbResourceUri: imageResourceUri(book.id, 'thumb', p.image),
+      }),
       ...(p.imageError === undefined ? {} : { imageError: p.imageError }),
     })),
     stage: book.stage,

@@ -34,6 +34,13 @@ export const CARD_HTML = String.raw`<!doctype html>
   input, textarea, select { width: 100%; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: CanvasText; padding: 7px 9px; font: inherit; font-size: 13.5px; outline: none; }
   input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
   textarea { resize: vertical; }
+  .combo { position: relative; }
+  .combo input { padding-right: 32px; }
+  .combo-toggle { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 30px; border: 0; background: transparent; color: var(--soft); font: inherit; font-size: 14px; cursor: pointer; border-radius: 0 8px 8px 0; }
+  .combo-toggle:hover { color: CanvasText; background: var(--bg); }
+  .combo-menu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; background: var(--card); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 6px 20px rgba(0,0,0,.12); padding: 4px; }
+  .combo-menu button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: CanvasText; font: inherit; font-size: 13.5px; padding: 6px 9px; border-radius: 6px; cursor: pointer; }
+  .combo-menu button:hover, .combo-menu button.on { background: var(--accent-soft); color: var(--accent); }
   .btn { border: 1px solid var(--line); background: var(--card); color: CanvasText; padding: 7px 12px; border-radius: 9px; font: inherit; font-size: 13px; cursor: pointer; font-weight: 600; }
   .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
   .btn.warm { background: #fff7ed; color: #b45309; border-color: #fed7aa; }
@@ -61,6 +68,9 @@ export const CARD_HTML = String.raw`<!doctype html>
   .editor label { display: block; font-size: 12px; font-weight: 600; color: var(--soft); margin: 6px 0 4px; }
   .editor textarea { line-height: 1.7; }
   .char-count { text-align: right; font-size: 11px; color: var(--soft); margin-top: 2px; }
+  .story-preview { margin: 6px 0 10px; border-radius: 12px; overflow: hidden; background: #f3f4f6; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; min-height: 120px; max-height: 280px; }
+  .story-preview img { display: block; width: 100%; max-height: 280px; object-fit: contain; }
+  .story-preview .empty { color: #9ca3af; font-size: 12px; padding: 16px; }
   .ref-box { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; margin-bottom: 10px; font-size: 12px; color: var(--soft); }
   .ref-box b { color: CanvasText; }
 
@@ -70,6 +80,7 @@ export const CARD_HTML = String.raw`<!doctype html>
   .book-page { border-radius: 16px; overflow: hidden; background: #f3f4f6; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; min-height: 340px; max-height: 430px; }
   .book-page img { display: block; width: 100%; height: 100%; max-height: 430px; object-fit: contain; }
   .book-page .empty { color: #9ca3af; font-size: 13px; padding: 40px 20px; text-align: center; }
+  img[data-img-uri]:not([src]) { opacity: 0; }
   .book-text { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; padding: 16px; background: var(--card); }
   .book-text .kicker { font-size: 11.5px; letter-spacing: .08em; color: var(--soft); text-transform: uppercase; margin-bottom: 4px; }
   .book-text h3 { margin: 0 0 10px; font-size: 18px; line-height: 1.35; }
@@ -79,11 +90,27 @@ export const CARD_HTML = String.raw`<!doctype html>
   .filmstrip { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 2px; }
   .filmstrip button { flex: none; width: 58px; border: 2px solid transparent; border-radius: 10px; padding: 2px; background: var(--bg); cursor: pointer; font: inherit; color: var(--soft); }
   .filmstrip button.on { border-color: var(--accent); color: CanvasText; }
-  .filmstrip .thumb { width: 50px; height: 66px; border-radius: 7px; overflow: hidden; background: #e5e7eb; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #9ca3af; margin-bottom: 2px; }
+  .filmstrip .thumb { position: relative; width: 50px; height: 66px; border-radius: 7px; overflow: hidden; background: #e5e7eb; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #9ca3af; margin-bottom: 2px; }
+  .filmstrip .thumb img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .filmstrip .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .filmstrip .num { font-size: 11px; font-weight: 600; }
 
   .page-list-tools { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
+
+  /* history */
+  .history-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .history-toolbar input { flex: 1; min-width: 160px; max-width: 280px; width: auto; }
+  .history-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  .history-card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); display: flex; flex-direction: column; }
+  .history-cover { position: relative; height: 138px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--soft); font-size: 28px; overflow: hidden; }
+  .history-cover img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+  .history-body { padding: 10px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .history-title { font-weight: 700; font-size: 13.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 36px; }
+  .history-meta { font-size: 11.5px; color: var(--soft); }
+  .history-tag { display: inline-block; font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 2px 7px; border-radius: 999px; width: fit-content; }
+  .history-actions { display: flex; gap: 6px; margin-top: auto; padding-top: 4px; flex-wrap: wrap; }
+  .history-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
+
   @media (max-width: 620px) {
     .story-layout { grid-template-columns: 1fr; }
     .page-list { flex-direction: row; flex-wrap: wrap; max-height: none; }
@@ -97,7 +124,7 @@ export const CARD_HTML = String.raw`<!doctype html>
 <div class="wrap">
   <div class="top">
     <div class="brand"><span class="mark"></span><span>StoryCraft 绘本工坊</span><span class="badge" id="title-badge"></span></div>
-    <div class="stage-pill" id="stage-pill"></div>
+    <div class="row" style="flex:none;gap:8px"><button type="button" class="btn small" id="top-history-btn" data-action="open-history" style="display:none">历史绘本</button><span class="stage-pill" id="stage-pill"></span></div>
   </div>
   <div class="body" id="body"></div>
   <div class="status" id="status" role="status" aria-live="polite"></div>
@@ -109,7 +136,6 @@ export const CARD_HTML = String.raw`<!doctype html>
   var kind = "";
   var storyIndex = 0;
   var readerIndex = 0;
-  var lastPdfUrl = "";
   var busy = false;
   var reqNo = 0;
   var pending = {};
@@ -118,6 +144,20 @@ export const CARD_HTML = String.raw`<!doctype html>
   var synced = false;
   var setupTimer = 0;
   var pageTimer = 0;
+  var HISTORY_PAGE_SIZE = 12;
+  var historyQuery = "";
+  var historyTimer = 0;
+  var historySeq = 0;
+  var imageCache = new Map();
+  var imagePending = new Map();
+  var imageQueue = [];
+  var imageQueued = {};
+  var imageInFlight = 0;
+  var previewCacheOrder = [];
+  var smallCacheOrder = [];
+  var imageIo = null;
+  var prefetchTimer = 0;
+  var returnTo = null;
   try { parentOrigin = document.referrer ? new URL(document.referrer).origin : ""; } catch (e) { parentOrigin = ""; }
 
   function post(msg) { window.parent.postMessage(msg, parentOrigin || "*"); }
@@ -155,17 +195,20 @@ export const CARD_HTML = String.raw`<!doctype html>
     return payload;
   }
   function stageLabel(k) {
-    return k === "setup" ? "① 创作设定" : k === "story" ? "② 故事编辑" : k === "book" ? "绘本预览" : "";
+    return k === "setup" ? "① 创作设定" : k === "story" ? "② 故事编辑" : k === "book" ? "绘本预览" : k === "history" ? "历史绘本" : "";
   }
-  function applyState(next, renderIt) {
+  function applyState(next, renderIt, forceKind) {
     if (!next || next.view !== "storycraft") return;
-    if (!kind) {
-      kind = next.cardKind || (next.pages.length === 0 ? "setup" : next.pages.every(function (p) { return p.imageUrl; }) ? "book" : "story");
-    }
+    if (forceKind) kind = forceKind;
+    else if (!kind) kind = next.cardKind || (next.pages.length === 0 ? "setup" : next.pages.every(function (p) { return p.imageUrl; }) ? "book" : "story");
+    if (kind === "history" && next.cardKind !== "history") return;
+    if (kind !== "history" && next.cardKind === "history") return;
     S = next;
     S.cardKind = kind;
-    if (storyIndex >= S.pages.length) storyIndex = Math.max(0, S.pages.length - 1);
-    if (readerIndex >= S.pages.length) readerIndex = Math.max(0, S.pages.length - 1);
+    if (kind !== "history") {
+      if (storyIndex >= S.pages.length) storyIndex = Math.max(0, S.pages.length - 1);
+      if (readerIndex >= S.pages.length) readerIndex = Math.max(0, S.pages.length - 1);
+    }
     if (renderIt !== false) render();
   }
   async function callTool(name, args, opts) {
@@ -176,8 +219,8 @@ export const CARD_HTML = String.raw`<!doctype html>
       throw new Error(text || "工具调用失败: " + name);
     }
     var sc = toolResult(res);
-    if (!opts.silent && sc && sc.view === "storycraft") applyState(sc, true);
-    if (opts.assign && sc && sc.view === "storycraft") applyState(sc, false);
+    if (!opts.silent && sc && sc.view === "storycraft") applyState(sc, true, opts.forceKind);
+    if (opts.assign && sc && sc.view === "storycraft") applyState(sc, false, opts.forceKind);
     return sc || res;
   }
   async function sendTask(visible, marker, payload, instructions) {
@@ -195,9 +238,6 @@ export const CARD_HTML = String.raw`<!doctype html>
     var text = hidden ? visible : visible + "\n\n" + ctx;
     await request("ui/message", { role: "user", content: [{ type: "text", text: text }] }, 30000);
   }
-  async function openLink(url) {
-    await request("ui/open-link", { url: url }, 30000);
-  }
   async function run(fn) {
     if (busy) return;
     busy = true;
@@ -207,9 +247,126 @@ export const CARD_HTML = String.raw`<!doctype html>
     render();
   }
 
+  function touchCacheKey(arr, key) {
+    var i = arr.indexOf(key);
+    if (i >= 0) arr.splice(i, 1);
+    arr.push(key);
+  }
+  function cacheDataUrl(uri, dataUrl) {
+    imageCache.set(uri, dataUrl);
+    if (uri.indexOf("/preview/") > 0) {
+      touchCacheKey(previewCacheOrder, uri);
+      while (previewCacheOrder.length > 12) { var old = previewCacheOrder.shift(); if (old !== uri) imageCache.delete(old); }
+    } else {
+      touchCacheKey(smallCacheOrder, uri);
+      while (smallCacheOrder.length > 80) { var oldSmall = smallCacheOrder.shift(); imageCache.delete(oldSmall); }
+    }
+  }
+  function loadImageData(uri, fallbackUrl) {
+    if (imageCache.has(uri)) return Promise.resolve(imageCache.get(uri));
+    if (imagePending.has(uri)) return imagePending.get(uri);
+    var task = request("resources/read", { uri: uri }, 90000).then(function (res) {
+      var c = res && res.contents && res.contents[0];
+      if (!c || typeof c.blob !== "string" || !c.blob) throw new Error("图片资源为空");
+      var dataUrl = "data:" + (c.mimeType || "image/webp") + ";base64," + c.blob;
+      cacheDataUrl(uri, dataUrl);
+      return dataUrl;
+    }).catch(function (err) {
+      if (fallbackUrl) { imageCache.set(uri, fallbackUrl); return fallbackUrl; }
+      throw err;
+    }).finally(function () { imagePending.delete(uri); });
+    imagePending.set(uri, task);
+    return task;
+  }
+  function paintCachedUri(uri) {
+    if (!imageCache.has(uri)) return;
+    var nodes = document.querySelectorAll("img[data-img-uri]");
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (n.getAttribute("data-img-uri") !== uri || !n.isConnected) continue;
+      var ph = n.parentElement ? n.parentElement.querySelector(".img-loading") : null;
+      if (ph) ph.remove();
+      n.src = imageCache.get(uri);
+    }
+  }
+  function markImageFailed(uri) {
+    var nodes = document.querySelectorAll("img[data-img-uri]");
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (n.getAttribute("data-img-uri") !== uri) continue;
+      n.removeAttribute("data-img-uri");
+      var ph = n.parentElement ? n.parentElement.querySelector(".img-loading") : null;
+      if (ph) ph.textContent = "图片加载失败，可点同步最新重试";
+    }
+  }
+  function enqueueImage(uri, fallbackUrl, front) {
+    if (!uri || imageCache.has(uri) || imageQueued[uri]) return;
+    var item = { uri: uri, fallback: fallbackUrl || "" };
+    imageQueued[uri] = true;
+    if (front) imageQueue.unshift(item); else imageQueue.push(item);
+    pumpImageQueue();
+  }
+  function startImageTask(item) {
+    imageInFlight++;
+    loadImageData(item.uri, item.fallback).then(function () {
+      paintCachedUri(item.uri);
+    }).catch(function () {
+      markImageFailed(item.uri);
+    }).finally(function () {
+      delete imageQueued[item.uri];
+      imageInFlight--;
+      pumpImageQueue();
+    });
+  }
+  function pumpImageQueue() {
+    while (imageInFlight < 4 && imageQueue.length) startImageTask(imageQueue.shift());
+  }
+  function imgTag(resourceUri, fallbackUrl, attrs) {
+    var a = attrs || "";
+    if (resourceUri && imageCache.has(resourceUri)) return "<img src=\"" + imageCache.get(resourceUri) + "\" " + a + ">";
+    if (resourceUri) return "<img data-img-uri=\"" + esc(resourceUri) + "\" data-fallback-src=\"" + esc(fallbackUrl || "") + "\" " + a + ">";
+    return fallbackUrl ? "<img src=\"" + esc(fallbackUrl) + "\" " + a + ">" : "";
+  }
+  function afterRenderImages() {
+    if (imageIo) { imageIo.disconnect(); imageIo = null; }
+    clearTimeout(prefetchTimer);
+    var prioNodes = document.querySelectorAll('img[data-img-uri][data-img-prio="1"]');
+    for (var i = 0; i < prioNodes.length; i++) enqueueImage(prioNodes[i].getAttribute("data-img-uri"), prioNodes[i].getAttribute("data-fallback-src"), true);
+    var lazyNodes = document.querySelectorAll("img[data-img-uri]:not([data-img-prio])");
+    if ("IntersectionObserver" in window) {
+      imageIo = new IntersectionObserver(function (entries) {
+        for (var k = 0; k < entries.length; k++) {
+          if (!entries[k].isIntersecting) continue;
+          var el = entries[k].target;
+          if (imageIo) imageIo.unobserve(el);
+          enqueueImage(el.getAttribute("data-img-uri"), el.getAttribute("data-fallback-src"), false);
+        }
+      }, { root: null, rootMargin: "150px 240px" });
+      for (var j = 0; j < lazyNodes.length; j++) imageIo.observe(lazyNodes[j]);
+    } else {
+      for (var m = 0; m < Math.min(lazyNodes.length, 12); m++) enqueueImage(lazyNodes[m].getAttribute("data-img-uri"), lazyNodes[m].getAttribute("data-fallback-src"), false);
+    }
+    if ((kind === "book" || kind === "story") && S && S.pages.length) {
+      prefetchTimer = setTimeout(function () {
+        if (!S || (kind !== "book" && kind !== "story")) return;
+        var idx = kind === "book" ? readerIndex : storyIndex;
+        var neighbors = [idx + 1, idx - 1];
+        for (var n = 0; n < neighbors.length; n++) {
+          var p = S.pages[neighbors[n]];
+          if (p && p.imageResourceUri) enqueueImage(p.imageResourceUri, p.imageUrl || "", false);
+        }
+      }, 400);
+    }
+  }
+
   function renderHeader() {
-    $("title-badge").textContent = S ? (S.title || S.character || S.bookId) : "";
+    $("title-badge").textContent = kind === "history" ? "我的绘本作品库" : (S ? (S.title || S.character || S.bookId) : "");
     $("stage-pill").textContent = stageLabel(kind);
+    var hb = $("top-history-btn");
+    if (hb) {
+      hb.style.display = S && kind !== "history" ? "" : "none";
+      hb.disabled = busy;
+    }
   }
 
   function renderSetup() {
@@ -222,7 +379,7 @@ export const CARD_HTML = String.raw`<!doctype html>
     html += '<div class="field"><label for="f-idea">故事创意</label><textarea id="f-idea" rows="3" placeholder="例如：小兔子在森林里发现一颗神奇种子，每天浇水，长成一棵结满糖果的树">' + esc(S.idea) + "</textarea></div>";
     html += '<div class="grid2">';
     html += '<div class="field"><label for="f-character">主角名字</label><input id="f-character" value="' + esc(S.character) + '" placeholder="例如：小兔子、朵朵"></div>';
-    html += '<div class="field"><label for="f-age">适合年龄段（可点选也可直接输入）</label><input id="f-age" list="age-presets" value="' + esc(S.ageRange || "3-5岁") + '" placeholder="例如：3-5岁"><datalist id="age-presets"><option value="0-2岁"></option><option value="3-5岁"></option><option value="5-7岁"></option><option value="7-10岁"></option></datalist></div>';
+    html += '<div class="field"><label for="f-age">适合年龄段（可点选也可直接输入）</label><div class="combo"><input id="f-age" autocomplete="off" value="' + esc(S.ageRange || "3-5岁") + '" placeholder="例如：3-5岁"><button type="button" class="combo-toggle" data-action="age-toggle" aria-label="展开年龄段选项" aria-expanded="false">▾</button><div class="combo-menu" id="age-menu" hidden>' + ["0-2岁", "3-5岁", "5-7岁", "7-10岁"].map(function (a) { return '<button type="button" data-action="age-pick" data-value="' + a + '" class="' + (a === S.ageRange ? "on" : "") + '">' + a + "</button>"; }).join("") + "</div></div></div>";
     html += '<div class="field"><label for="f-pages">页数（每页一个场景）</label><select id="f-pages">' + opts.map(function (n) { return '<option value="' + n + '"' + (n === S.requestedPages ? " selected" : "") + ">" + n + " 页</option>"; }).join("") + "</select></div>";
     html += '<div class="field"><label for="f-style">画风</label><select id="f-style">' + ["卡通", "水彩画", "动漫", "中国风", "漫画风", "油画", "古典", "水墨画"].map(function (s) { return '<option value="' + s + '"' + (s === S.style ? " selected" : "") + ">" + s + "</option>"; }).join("") + "</select></div>";
     html += '<div class="field"><label for="f-language">语言</label><select id="f-language"><option value="双语"' + (S.language === "双语" ? " selected" : "") + '>中英双语</option><option value="中文"' + (S.language === "中文" ? " selected" : "") + ">仅中文</option></select></div>";
@@ -248,6 +405,7 @@ export const CARD_HTML = String.raw`<!doctype html>
     html += '</div><div class="page-list-tools"><button class="btn small" data-action="story-add-page"' + (busy ? " disabled" : "") + '>＋ 添加一页</button><button class="btn small" data-action="story-ask-add-page"' + (busy ? " disabled" : "") + '>让助手续写一页</button></div></div>';
     html += '<div class="editor" data-edit-page="' + page.id + '">';
     html += '<div class="editor-head"><span>第 ' + (storyIndex + 1) + " / " + S.pages.length + ' 页</span><span>' + (page.imageUrl ? "✓ 已有插画" : page.imageError ? "✗ " + esc(page.imageError) : "尚无插画") + "</span></div>";
+    if (page.imageUrl) html += '<div class="story-preview">' + imgTag(page.imageResourceUri, page.imageUrl, 'data-img-prio="1" alt="第 ' + page.id + ' 页插画预览"') + (page.imageResourceUri && imageCache.has(page.imageResourceUri) ? "" : '<div class="empty img-loading">插画加载中…</div>') + "</div>";
     html += '<label for="edit-zh">中文正文</label><textarea id="edit-zh" rows="5" maxlength="400" placeholder="按 ' + esc(S.ageRange || "3-5岁") + ' 理解能力来写">' + esc(page.text) + '</textarea><div class="char-count" id="count-zh">' + page.text.length + " / 400</div>";
     if (S.language === "双语") {
       html += '<label for="edit-en">English text</label><textarea id="edit-en" rows="4" maxlength="800" placeholder="Simple English for children">' + esc(page.textEn) + '</textarea><div class="char-count" id="count-en">' + page.textEn.length + " / 800</div>";
@@ -261,12 +419,9 @@ export const CARD_HTML = String.raw`<!doctype html>
     if (!S.pages.length) return '<p class="muted">还没有绘本内容。</p>';
     var page = S.pages[Math.min(readerIndex, S.pages.length - 1)];
     var html = "";
-    html += '<div class="book-top"><button class="btn primary" data-action="export-pdf"' + (busy ? " disabled" : "") + '>下载 PDF</button><span class="spacer"></span><span class="muted">' + S.pages.length + " 页 · " + esc(S.style) + '</span><button class="btn small" data-action="sync"' + (busy ? " disabled" : "") + '>同步最新</button></div>';
-    if (lastPdfUrl) {
-      html += '<div class="pdf-tip" style="margin:8px 0;padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.6;background:rgba(128,128,128,0.12)">已尝试在右侧栏打开 PDF。<b>若右侧打不开 PDF</b>，可点右侧按钮复制链接，到外部浏览器（Chrome / Safari）地址栏粘贴打开：<div class="row" style="margin-top:6px;display:flex;gap:8px"><input id="pdf-link-input" type="text" readonly value="' + esc(lastPdfUrl) + '" style="flex:1;min-width:0"><button class="btn small" data-action="copy-pdf">复制链接</button></div></div>';
-    }
+    html += '<div class="book-top"><button class="btn primary" data-action="export-pdf"' + (busy ? " disabled" : "") + '>导出 PDF</button><button class="btn small" data-action="edit-story-from-book"' + (busy ? " disabled" : "") + '>编辑故事文字</button><span class="spacer"></span><span class="muted">' + S.pages.length + " 页 · " + esc(S.style) + '</span><button class="btn small" data-action="sync"' + (busy ? " disabled" : "") + '>同步最新</button></div>';
     html += '<div class="spread">';
-    html += '<div><div class="book-page">' + (page.imageUrl ? '<img src="' + esc(page.imageUrl) + '" alt="第 ' + page.id + ' 页插画">' : '<div class="empty">这一页还没有插画<br>可以点右侧“生成此页”</div>') + "</div></div>";
+    html += '<div><div class="book-page">' + (page.imageUrl ? imgTag(page.imageResourceUri, page.imageUrl, 'data-img-prio="1" alt="第 ' + page.id + ' 页插画"') + (page.imageResourceUri && imageCache.has(page.imageResourceUri) ? "" : '<div class="empty img-loading">插画加载中…</div>') : '<div class="empty">这一页还没有插画<br>可以点右侧“生成此页”</div>') + "</div></div>";
     html += '<div class="book-text"><div class="kicker">' + esc(S.ageRange || "3-5岁") + " · 第 " + (readerIndex + 1) + " / " + S.pages.length + ' 页</div>';
     html += "<h3>" + esc(S.title || S.character || "我的绘本") + "</h3>";
     html += '<p class="zh">' + esc(page.text) + "</p>";
@@ -274,24 +429,85 @@ export const CARD_HTML = String.raw`<!doctype html>
     html += '<div class="controls"><div class="row"><button class="btn" data-action="prev-book"' + (readerIndex === 0 ? " disabled" : "") + '>上一页</button><button class="btn" data-action="next-book"' + (readerIndex >= S.pages.length - 1 ? " disabled" : "") + '>下一页</button><span class="spacer"></span><button class="btn warm" data-action="illustrate-page" data-id="' + page.id + '"' + (busy ? " disabled" : "") + '>' + (page.imageUrl ? "重新生成此页" : "生成此页") + "</button></div></div>";
     html += "</div></div>";
     html += '<div class="filmstrip">' + S.pages.map(function (p, i) {
-      return '<button data-action="goto-book" data-idx="' + i + '" class="' + (i === readerIndex ? "on" : "") + '"><div class="thumb">' + (p.imageUrl ? '<img src="' + esc(p.imageUrl) + '" alt="">' : (i + 1)) + '</div><div class="num">' + (i + 1) + "</div></button>";
+      return '<button data-action="goto-book" data-idx="' + i + '" class="' + (i === readerIndex ? "on" : "") + '"><div class="thumb">' + (p.imageUrl ? (i + 1) + imgTag(p.thumbResourceUri, p.imageUrl, 'alt=""') : (i + 1)) + '</div><div class="num">' + (i + 1) + "</div></button>";
     }).join("") + "</div>";
     return html;
   }
 
+  function historyStatusLabel(b) {
+    if (b.totalPages === 0) return "设定中";
+    return b.illustratedPages >= b.totalPages ? "已成书" : "故事编辑中";
+  }
+  function formatHistoryTime(value) {
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  }
+  function renderHistory() {
+    var books = S.books || [];
+    var total = S.total || 0;
+    var page = S.page || 1;
+    var totalPages = S.totalPages || 1;
+    var html = "";
+    html += '<div class="history-toolbar">';
+    if (returnTo) html += '<button class="btn small" data-action="history-back"' + (busy ? " disabled" : "") + '>← 返回原绘本</button>';
+    html += '<input id="history-q" type="search" autocomplete="off" placeholder="搜索标题、创意或主角…" value="' + esc(historyQuery) + '">';
+    html += '<span class="muted">共 ' + total + ' 本</span><span class="spacer"></span><button class="btn small" data-action="history-refresh"' + (busy ? " disabled" : "") + '>刷新</button>';
+    html += "</div>";
+    if (!books.length) {
+      html += '<p class="muted" style="padding:28px 0;text-align:center">' + (historyQuery ? '没有匹配「' + esc(historyQuery) + '」的绘本。 <button type="button" class="btn small" data-action="history-clear-query">清空搜索</button>' : '还没有历史绘本，新建一本开始创作吧。') + "</p>";
+    } else {
+      html += '<div class="history-grid">';
+      books.forEach(function (b) {
+        var name = b.title || b.idea || b.character || "未命名绘本";
+        var openLabel = b.totalPages === 0 ? "继续设定" : (b.illustratedPages >= b.totalPages ? "打开绘本" : "继续创作");
+        html += '<div class="history-card">';
+        html += '<div class="history-cover">' + (b.coverResourceUri || b.coverUrl ? imgTag(b.coverResourceUri, b.coverUrl, 'alt="封面"') + (b.coverResourceUri && imageCache.has(b.coverResourceUri) ? "" : '<span class="img-loading" style="font-size:12px">加载中…</span>') : "📖") + "</div>";
+        html += '<div class="history-body">';
+        html += '<div class="history-title" title="' + esc(name) + '">' + esc(name) + "</div>";
+        html += '<div><span class="history-tag">' + historyStatusLabel(b) + "</span></div>";
+        html += '<div class="history-meta">' + esc(b.ageRange || "3-5岁") + " · " + esc(b.style || "卡通") + " · 图 " + b.illustratedPages + "/" + b.totalPages + "</div>";
+        html += '<div class="history-meta">更新于 ' + esc(formatHistoryTime(b.updatedAt) || "未知时间") + "</div>";
+        html += '<div class="history-actions"><button class="btn small primary" data-action="history-open" data-id="' + esc(b.id) + '"' + (busy ? " disabled" : "") + ">" + openLabel + "</button>";
+        if (b.totalPages > 0) html += '<button class="btn small" data-action="history-pdf" data-id="' + esc(b.id) + '"' + (busy ? " disabled" : "") + ">导出 PDF</button>";
+        html += "</div></div></div>";
+      });
+      html += "</div>";
+    }
+    if (totalPages > 1 || page > 1) {
+      html += '<div class="history-pager"><button class="btn small" data-action="history-prev"' + (page <= 1 || busy ? " disabled" : "") + '>上一页</button><span class="muted">第 ' + page + " / " + totalPages + ' 页</span><button class="btn small" data-action="history-next"' + (page >= totalPages || busy ? " disabled" : "") + ">下一页</button></div>";
+    }
+    return html;
+  }
+
   function render() {
+    var active = document.activeElement;
+    var keepSearch = active && active.id === "history-q" ? active.selectionStart : null;
     if (!S) {
       $("body").innerHTML = '<p class="muted">正在加载 StoryCraft…</p>';
       return;
     }
     renderHeader();
     var html = "";
-    if (S.notice) html += '<div class="notice">' + esc(S.notice) + "</div>";
+    if (S.notice && kind !== "history") html += '<div class="notice">' + esc(S.notice) + "</div>";
     if (kind === "setup") html += renderSetup();
     else if (kind === "story") html += renderStory();
+    else if (kind === "history") html += renderHistory();
     else html += renderBook();
-    if (kind !== "book") html += '<p class="muted" style="margin-top:10px">AI 生成的文字和插画请家长审核后再给孩子阅读。</p>';
+    if (kind === "setup" || kind === "story") html += '<p class="muted" style="margin-top:10px">AI 生成的文字和插画请家长审核后再给孩子阅读。</p>';
     $("body").innerHTML = html;
+    var strip = document.querySelector(".filmstrip");
+    var stripLeft = strip ? strip.scrollLeft : null;
+    $("body").innerHTML = html;
+    if (stripLeft !== null) {
+      var nextStrip = document.querySelector(".filmstrip");
+      if (nextStrip) nextStrip.scrollLeft = stripLeft;
+    }
+    if (keepSearch !== null) {
+      var q = $("history-q");
+      if (q) { q.focus(); try { q.setSelectionRange(keepSearch, keepSearch); } catch (e) {} }
+    }
+    afterRenderImages();
     scheduleSize();
   }
 
@@ -345,10 +561,122 @@ export const CARD_HTML = String.raw`<!doctype html>
     pageTimer = setTimeout(function () { void saveStoryPage(); }, 650);
   }
 
+  async function flushCurrentEdits() {
+    if (!S) return;
+    if (kind === "setup" && setupTimer) {
+      clearTimeout(setupTimer); setupTimer = 0;
+      await saveSetup();
+    } else if (kind === "story") {
+      if (pageTimer) { clearTimeout(pageTimer); pageTimer = 0; }
+      await saveStoryPage();
+    }
+  }
+  async function loadHistoryPage(targetPage, targetQuery) {
+    var seq = ++historySeq;
+    var res = await callTool("list_books", { page: targetPage, pageSize: HISTORY_PAGE_SIZE, query: targetQuery || "" }, { silent: true });
+    if (seq !== historySeq) return;
+    historyQuery = targetQuery || "";
+    applyState(res, false, "history");
+    render();
+  }
+  async function openBookById(bookId, targetKind, restorePos) {
+    clearTimeout(setupTimer); setupTimer = 0;
+    clearTimeout(pageTimer); pageTimer = 0;
+    clearTimeout(historyTimer); historyTimer = 0;
+    var args = { bookId: bookId };
+    if (targetKind) args.cardKind = targetKind;
+    var res = await callTool("get_book", args, { silent: true });
+    var nextKind = targetKind || res.cardKind || "story";
+    storyIndex = restorePos ? restorePos.storyIndex || 0 : 0;
+    readerIndex = restorePos ? restorePos.readerIndex || 0 : 0;
+    applyState(res, false, nextKind);
+    render();
+  }
+
   document.addEventListener("click", function (event) {
+    var openMenu = $("age-menu");
+    if (openMenu && !openMenu.hidden && !event.target.closest(".combo")) openMenu.hidden = true;
     var btn = event.target.closest("[data-action]");
     if (!btn || btn.disabled) return;
     var action = btn.getAttribute("data-action");
+    if (action === "age-toggle") {
+      var m = $("age-menu");
+      if (m) {
+        m.hidden = !m.hidden;
+        btn.setAttribute("aria-expanded", m.hidden ? "false" : "true");
+        var cur = ($("f-age") || {}).value || "";
+        var opts = m.querySelectorAll("button");
+        for (var j = 0; j < opts.length; j++) opts[j].className = opts[j].getAttribute("data-value") === cur ? "on" : "";
+      }
+      return;
+    }
+    if (action === "age-pick") {
+      var picked = btn.getAttribute("data-value") || "";
+      var ageInput = $("f-age");
+      if (ageInput) ageInput.value = picked;
+      S.ageRange = picked;
+      if (openMenu) openMenu.hidden = true;
+      var items = document.querySelectorAll("#age-menu button");
+      for (var i = 0; i < items.length; i++) items[i].className = items[i].getAttribute("data-value") === picked ? "on" : "";
+      clearTimeout(setupTimer);
+      void saveSetup();
+      return;
+    }
+    if (action === "open-history") {
+      if (!S || !S.bookId) return;
+      void run(async function () {
+        await flushCurrentEdits();
+        returnTo = { bookId: S.bookId, cardKind: kind, storyIndex: storyIndex, readerIndex: readerIndex };
+        await loadHistoryPage(1, "");
+        setStatus("已打开历史绘本列表");
+      });
+      return;
+    }
+    if (action === "history-back") {
+      if (!returnTo) return;
+      var rt = returnTo;
+      void run(async function () {
+        await openBookById(rt.bookId, rt.cardKind, rt);
+        returnTo = null;
+        setStatus("");
+      });
+      return;
+    }
+    if (action === "history-refresh") {
+      void run(async function () { await loadHistoryPage(S.page || 1, historyQuery); setStatus("历史列表已刷新"); });
+      return;
+    }
+    if (action === "history-prev" || action === "history-next") {
+      var nextPage = (S.page || 1) + (action === "history-next" ? 1 : -1);
+      void run(async function () { await loadHistoryPage(nextPage, historyQuery); setStatus(""); });
+      return;
+    }
+    if (action === "history-clear-query") {
+      void run(async function () { await loadHistoryPage(1, ""); setStatus(""); });
+      return;
+    }
+    if (action === "history-open") {
+      var openId = btn.getAttribute("data-id") || "";
+      if (!openId) return;
+      void run(async function () { await openBookById(openId); setStatus(""); });
+      return;
+    }
+    if (action === "history-pdf") {
+      var pdfId = btn.getAttribute("data-id") || "";
+      if (!pdfId) return;
+      void run(async function () {
+        await sendTask("帮我导出这本绘本的 PDF。", "[storycraft:export-pdf]", { bookId: pdfId }, "这是 StoryCraft 卡片发出的内部任务：请只调用一次 export_book 工具（参数 bookId 为 " + pdfId + "）导出 PDF，不要调用 show_book 弹新卡片。导出成功后，把返回文本里的 [打开 PDF](...) 本地文件链接原样发给用户（不要放进代码块，不要改成 http://127.0.0.1 链接），并简短提示用户点击链接即可在右侧栏或文件预览中打开。");
+        setStatus("已提交导出任务，PDF 生成后会在这条消息下方给出 [打开 PDF] 链接。");
+      });
+      return;
+    }
+    if (action === "edit-story-from-book") {
+      var editId = S && S.bookId;
+      if (!editId) return;
+      var pos = { storyIndex: readerIndex, readerIndex: readerIndex };
+      void run(async function () { await openBookById(editId, "story", pos); setStatus("已切换到故事编辑，输入会自动保存"); });
+      return;
+    }
     if (action === "goto-story") { readStoryEditor(); storyIndex = Number(btn.getAttribute("data-idx")) || 0; render(); return; }
     if (action === "prev-story") { readStoryEditor(); storyIndex = Math.max(0, storyIndex - 1); render(); return; }
     if (action === "next-story") { readStoryEditor(); storyIndex = Math.min(S.pages.length - 1, storyIndex + 1); render(); return; }
@@ -443,29 +771,28 @@ export const CARD_HTML = String.raw`<!doctype html>
       return;
     }
     if (action === "export-pdf") {
+      if (!S || !S.bookId) return;
+      var exportId = S.bookId;
+      var exportTitle = S.title || S.character || "这本绘本";
       void run(async function () {
-        setStatus("正在排版 PDF…");
-        var st = await callTool("export_book", { bookId: S.bookId, cardKind: "book" });
-        if (!st || !st.pdfUrl) throw new Error("PDF 生成成功但未拿到下载地址");
-        lastPdfUrl = st.pdfUrl;
-        render();
-        setStatus("已请求在右侧栏打开 PDF；若右侧打不开，可复制上方链接到外部浏览器打开。");
-        await openLink(st.pdfUrl);
+        await sendTask("帮我导出《" + exportTitle + "》的 PDF。", "[storycraft:export-pdf]", { bookId: exportId }, "这是 StoryCraft 卡片发出的内部任务：请只调用一次 export_book 工具（参数 bookId 为 " + exportId + "）导出 PDF，不要调用 show_book 弹新卡片。导出成功后，把返回文本里的 [打开 PDF](...) 本地文件链接原样发给用户（不要放进代码块，不要改成 http://127.0.0.1 链接），并简短提示用户点击链接即可在右侧栏或文件预览中打开。");
+        setStatus("已提交导出任务，PDF 生成后会在这条消息下方给出 [打开 PDF] 链接。");
       });
-      return;
-    }
-    if (action === "copy-pdf") {
-      var inp = $("pdf-link-input");
-      if (inp) { inp.focus(); inp.select(); }
-      var copied = false;
-      try { copied = document.execCommand("copy"); } catch (e) {}
-      setStatus(copied ? "PDF 链接已复制，粘贴到外部浏览器打开即可" : "已选中链接，请按 Ctrl/Cmd+C 复制后到外部浏览器打开");
       return;
     }
   });
 
   document.addEventListener("input", function (event) {
     if (!S) return;
+    if (kind === "history" && event.target.id === "history-q") {
+      var queryValue = event.target.value;
+      clearTimeout(historyTimer);
+      historySeq++;
+      historyTimer = setTimeout(function () {
+        loadHistoryPage(1, queryValue).then(function () { setStatus(""); }).catch(function (e) { setStatus(e && e.message ? e.message : String(e), true); });
+      }, 350);
+      return;
+    }
     if (kind === "setup" && event.target.closest("#setup-form")) {
       var v = setupValues();
       S.idea = v.idea; S.character = v.character; S.requestedPages = v.pages; S.style = v.style; S.language = v.language; S.ageRange = v.ageRange;
@@ -503,13 +830,12 @@ export const CARD_HTML = String.raw`<!doctype html>
       var state = toolResult(msg.params);
       if (state) {
         applyState(state, true);
-        if (!synced && hostCaps) {
+        if (!synced && hostCaps && kind !== "history") {
           synced = true;
           void callTool("get_book", { bookId: S.bookId, cardKind: kind }, { silent: true, assign: true }).then(function () { render(); }).catch(function () {});
         }
       }
     }
-    if (msg.method === "ui/notifications/host-context-changed" && msg.params) hostCaps = msg.params;
   });
 
   request("ui/initialize", {
@@ -520,7 +846,7 @@ export const CARD_HTML = String.raw`<!doctype html>
     hostCaps = res && res.hostCapabilities ? res.hostCapabilities : null;
     notify("ui/notifications/initialized", {});
     scheduleSize();
-    if (S && !synced) {
+    if (S && !synced && kind !== "history") {
       synced = true;
       void callTool("get_book", { bookId: S.bookId, cardKind: kind }, { silent: true, assign: true }).then(function () { render(); }).catch(function () {});
     }

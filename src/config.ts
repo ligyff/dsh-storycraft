@@ -1,8 +1,23 @@
 import { homedir } from 'node:os'
+import { existsSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 
-export const DATA_ROOT = process.env.STORYCRAFT_HOME?.trim()
-  || join(homedir(), '.dsh', 'storycraft')
+function resolveDataRoot(): string {
+  const envRoot = process.env.STORYCRAFT_HOME?.trim()
+  if (envRoot) return envRoot
+
+  const home = homedir()
+  const current = join(home, '.storycraft')
+  const legacy = join(home, '.dsh', 'storycraft')
+  if (existsSync(legacy)) {
+    try { renameSync(legacy, current) } catch {
+      // 已被其他进程迁移，或目标目录已有新数据时保留现状。
+    }
+  }
+  return !existsSync(current) && existsSync(legacy) ? legacy : current
+}
+
+export const DATA_ROOT = resolveDataRoot()
 
 export const BOOKS_ROOT = join(DATA_ROOT, 'books')
 

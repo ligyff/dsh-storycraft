@@ -1,4 +1,5 @@
 import { build } from 'esbuild'
+import { readFileSync, writeFileSync } from 'node:fs'
 
 const common = {
   bundle: true,
@@ -24,3 +25,11 @@ await build({
   outfile: 'lib/index.js',
   external: [],
 })
+
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+const codexManifestPath = '.codex-plugin/plugin.json'
+const codexManifest = JSON.parse(readFileSync(codexManifestPath, 'utf8'))
+if (codexManifest.version !== pkg.version) {
+  codexManifest.version = pkg.version
+  writeFileSync(codexManifestPath, JSON.stringify(codexManifest, null, 2) + '\n')
+}

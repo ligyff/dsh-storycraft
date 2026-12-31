@@ -1,0 +1,38 @@
+{
+  "name": "storycraft",
+  "version": "0.3.1",
+  "description": "StoryCraft 儿童绘本创作：宿主模型写故事、宿主生图工具出插画，支持 MCP Apps 创作卡片、纯文本降级流程与 PDF 导出。",
+  "author": {
+    "name": "ligyff",
+    "url": "https://github.com/ligyff"
+  },
+  "homepage": "https://github.com/ligyff/storycraft-mcp",
+  "repository": "https://github.com/ligyff/storycraft-mcp",
+  "license": "MIT",
+  "keywords": [
+    "picture-book",
+    "children",
+    "story",
+    "mcp-apps",
+    "illustration"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "StoryCraft 绘本工坊",
+    "shortDescription": "用故事和插画给孩子做一本绘本，支持创作卡片、对话改稿与 PDF 导出。",
+    "longDescription": "StoryCraft 负责绘本流程编排、会话与图片存储、生图 prompt 拼装和 PDF 导出；故事文字由宿主模型撰写，插画由宿主生图工具生成，不需要额外 API Key。在支持 MCP Apps 的桌面端可渲染设定、故事和绘本预览卡片；在 Codex CLI 等无卡片环境自动走纯文本对话流程。",
+    "developerName": "ligyff",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "brandColor": "#F59E0B",
+    "defaultPrompt": [
+      "用 StoryCraft 给孩子做一本绘本，主题是小兔子发现神奇种子",
+      "按我确认的设定写一本 8 页的 StoryCraft 绘本故事",
+      "给这本 StoryCraft 绘本生成插画并导出 PDF"
+    ]
+  }
+}
